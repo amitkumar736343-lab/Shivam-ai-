@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Universal AI Chat Interface</title>
+ 
+ <!-- Tailwind CSS CDN -->
+ <script src="https://cdn.tailwindcss.com"></script>
+ 
+ <!-- Marked.js for Markdown -->
+ <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+ 
+ <!-- Feather Icons -->
+ <script src="https://unpkg.com/feather-icons"></script>
+ 
+ <style>
+ /* Custom scrollbar */
+ ::-webkit-scrollbar {
+ width: 8px;
+ height: 8px;
+ }
+ ::-webkit-scrollbar-track {
+ background: #f1f1f1;
+ }
+ ::-webkit-scrollbar-thumb {
+ background: #888;
+ border-radius: 4px;
+ }
+ ::-webkit-scrollbar-thumb:hover {
+ background: #555;
+ }
+ 
+ /* Typing animation */
+ .typing {
+ animation: typing 1.5s steps(40, end), blink-caret 0.75s step-end infinite;
+ }
+ 
+ @keyframes typing {
+ from { width: 0 }
+ to { width: 80% }
+ }
+ 
+ @keyframes blink-caret {
+ from, to { border-color: transparent }
+ 50% { border-color: currentColor; }
+ }
+ 
+ /* Code block styling */
+ pre[class*="language-"] {
+ background: #1e293b !important;
+ color: #e2e8f0 !important;
+ }
+ 
+ /* Dark mode code blocks */
+ @media (prefers-color-scheme: dark) {
+ pre[class*="language-"] {
+ background: #0f172a !important;
+ }
+ }
+ 
+ /* Mobile safe area */
+ @media (max-height: 500px) {
+ .chat-container {
+ min-height: calc(100vh - 48px);
+ }
+ }
+ 
+ /* Media container styles */
+ .media-container {
+ position: relative;
+ overflow: hidden;
+ border-radius: 8px;
+ background: #f3f4f6 dark:bg-gray-700;
+ }
+ 
+ .media-container img,
+ .media-container video {
+ width: 100%;
+ height: 100%;
+ object-fit: cover;
+ }
+ 
+ .aspect-ratio-16x9 { ratio: 16/9; }
+ .aspect-ratio-4x3 { ratio: 4/3; }
+ .aspect-ratio-1x1 { ratio: 1/1; }
+ .aspect-ratio-3x2 { ratio: 3/2; }
+ .aspect-ratio-21x9 { ratio: 21/9; }
+ 
+ /* Image grid styles */
+ .image-grid {
+ display: grid;
+ grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+ gap: 1rem;
+ }
+ 
+ /* Video thumbnail styles */
+ .video-thumbnail {
+ position: relative;
+ overflow: hidden;
+ border-radius: 8px;
+ cursor: pointer;
+ transition: transform 0.3s ease;
+ }
+ 
+ .video-thumbnail:hover {
+ transform: scale(1.02);
+ }
+ 
+ .video-play-overlay {
+ position: absolute;
+ inset: 0;
+ background: rgba(0, 0, 0, 0.7);
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ opacity: 0;
+ transition: opacity 0.3s ease;
+ }
+ 
+ .video-thumbnail:hover .video-play-overlay {
+ opacity: 1;
+ }
+ 
+ .video-play-btn {
+ width: 60px;
+ height: 60px;
+ background: rgba(255, 255, 255, 0.9);
+ border-radius: 50%;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ transition: transform 0.3s ease;
+ }
+ 
+ .video-thumbnail:hover .video-play-btn {
+ transform: scale(1.1);
+ }
+ 
+ /* Media upload area */
+ .upload-area {
+ border: 2px dashed #d1d5db;
+ bg-gray-50 dark:bg-gray-800;
+ border-gray-300 dark:border-gray-600;
+ transition: all 0.3s ease;
+ cursor: pointer;
+ }
+ 
+ .upload-area:hover {
+ border-color: #3b82f6;
+ bg-blue-50 dark:bg-blue-900/20;
+ }
+ 
+ .upload-area.dragover {
+ border-color: #3b82f6;
+ bg-blue-100 dark:bg-blue-900/30;
+ }
+ 
+ /* Loading spinner */
+ .spinner {
+ display: inline-block;
+ width: 20px;
+ height: 20px;
+ border: 3px solid rgba(255, 255, 255, 0.3);
+ border-radius: 50%;
+ border-top-color: #3b82f6;
+ animation: spin 1s ease-in-out infinite;
+ }
+ 
+ @keyframes spin {
+ to { transform: rotate(360deg); }
+ }
+ </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors">
+ 
+ <!-- Loading Fallback -->
+ <div id="loading" class="fixed inset-0 bg-white/95 dark:bg-gray-950/95 flex items-center justify-center z-50">
+ <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+ </div>
+ 
+ <!-- Main Chat Container -->
+ <div class="flex h-screen overflow-hidden bg-gray-50 dark:bg-gray-900">
+ 
+ <!-- Left Sidebar -->
+ <div id="sidebar" class="w-14 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 overflow-y-auto hidden md:block">
+ <!-- New Chat Button -->
+ <div class="p-4 bg-gradient-to-b from-blue-500 to-blue-600 rounded-t-lg">
+ <button id="newChatBtn" class="w-full px-4 py-3 text-white font-semibold hover:bg-blue-600 transition-colors">
+ <i data-feather="plus" class="w-5 h-5 mr-2"></i>
+ New Chat
+ </button>
+ </div>
+ 
+ <!-- Chat List -->
+ <div id="chatList" class="flex-1 overflow-y-auto">
+ <!-- Chat items will be added here -->
+ </div>
+ </div>
+ 
+ <!-- Main Chat Area -->
+ <div class="flex-1 overflow-y-auto chat-container">
+ <div id="chatContent" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+ <!-- Initial Welcome Message -->
+ <div id="welcomeMessage" class="text-center text-gray-500 dark:text-gray-400">
+ <i data-feather="message-circle" class="w-16 h-16 mx-auto mb-4 text-gray-300 dark:text-gray-600"></i>
+ <h2 class="text-lg font-semibold mb-2">Welcome to Universal AI Chat</h2>
+ <p>Start a new chat to begin chatting with AI</p>
+ <button id="startNewChat" class="mt-4 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+ Start New Chat
+ </button>
+ </div>
+ </div>
+ </div>
+ 
+ <!-- Bottom Input Bar -->
+ <div id="inputBar" class="hidden sm:flex bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 sticky bottom-0 z-40">
+ <!-- Mobile Sidebar Toggle -->
+ <button id="mobileSidebarToggle" class="md:hidden p-3 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors">
+ <i data-feather="menu" class="w-6 h-6"></i>
+ </button>
+ 
+ <!-- Media Generation Toggle -->
+ <div class="hidden md:flex items-center space-x-2 px-4">
+ <button id="mediaToggle" class="px-3 py-1 text-sm font-medium rounded-lg bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors">
+ <i data-feather="image" class="w-4 h-4"></i>
+ Media Mode
+ </button>
+ </div>
+ 
+ <!-- System Prompt Badge -->
+ <div id="systemPromptBadge" class="px-3 py-1 text-xs font-medium rounded-full bg-gray-100 dark:bg-gray-700 mr-2">
+ <i class="fas fa-robot mr-1"></i>
+ System: Active
+ </div>
+ 
+ <!-- Media Generation Controls -->
+ <div id="mediaControls" class="hidden md:flex items-center space-x-2 px-4">
+ <select id="aspectRatio" class="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700">
+ <option value="16x9">16:9</option>
+ <option value="4x3">4:3</option>
+ <option value="1x1">1:1</option>
+ <option value="3x2">3:2</option>
+ <option value="21x9">21:9</option>
+ </select>
+ <input type="text" id="mediaPrompt" placeholder="Describe image or video..." 
+ class="flex-1 px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700">
+ <button id="generateMedia" class="px-4 py-1 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors">
+ <i data-feather="sparkles" class="w-4 h-4"></i>
+ Generate
+ </button>
+ </div>
+ 
+ <!-- Upload Area -->
+ <div id="uploadArea" class="hidden md:flex items-center space-x-2 px-4">
+ <button id="uploadBtn" class="hidden md:block px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors">
+ <i data-feather="upload" class="w-4 h-4"></i>
+ </button>
+ <input type="file" id="fileInput" class="hidden" accept="image/*,video/*">
+ </div>
+ 
+ <!-- Input Field -->
+ <div class="flex-1 relative mx-4">
+ <div class="flex items-center relative">
+ <i class="fas fa-keyboard w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+ <textarea 
+ id="messageInput" 
+ class="w-full px-4 py-2.5 pr-12 rounded-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+ placeholder="Ask me anything or upload media..."
+ rows="1"
+ ></textarea>
+ <button 
+ id="sendButton" 
+ class="absolute right-3 top-1/2 transform -translate-y-1/2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+ >
+ <i data-feather="paper-plane" class="w-5 h-5 text-gray-600 dark:text-gray-300"></i>
+ </button>
+ </div>
+ <div id="typingIndicator" class="hidden mt-2 text-sm text-gray-500 dark:text-gray-400">
+ AI is typing...
+ </div>
+ </div>
+ 
+ <!-- Send Button -->
+ <button id="sendButtonLarge" class="hidden md:block px-6 py-2.5 bg-blue-500 text-white rounded-full hover:bg-blue-600 transition-colors">
+ <i data-feather="paper-plane" class="w-5 h-5"></i>
+ </button>
+ </div>
+ </div>
+ 
+ <!-- Settings Modal -->
+ <div id="settingsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+ <div class="bg-white dark:bg-gray-800 rounded-xl max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+ <div class="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+ <div class="flex justify-between items-center">
+ <h3 class="text-lg font-semibold">Settings</h3>
+ <button id="closeSettings" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+ <i data-feather="x" class="w-5 h-5"></i>
+ </button>
+ </div>
+ </div>
+ 
+ <div class="p-6">
+ <!-- API Key Section -->
+ <div class="mb-6">
+ <label for="apiKey" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+ OpenRouter API Key
+ </label>
+ <div class="flex space-x-2">
+ <input 
+ type="password" 
+ id="apiKey" 
+ class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+ placeholder="sk-..."
+ >
+ <button 
+ id="saveApiKey" 
+ class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+ >
+ Save
+ </button>
+ </div>
+ <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting with OpenRouter gives you access to hundreds of AI models</p>
+ </div>
+ 
+ <!-- Model Selection -->
+ <div class="mb-6">
+ <label for="modelSelect" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+ Default Model
+ </label>
+ <select 
+ id="modelSelect" 
+ class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+ >
+ <option value="deepseek/deepseek-r1:free">DeepSeek R1 (Free)</option>
+ <option value="gpt-4o:free">GPT-4o (Free)</option>
+ <option value="claude-3.5-sonnet">Claude 3.5 Sonnet</option>
+ <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+ <option value="llama-3.1-70b">Llama 3.1 70B</option>
+ <option value="dall-e-
+
